@@ -1,0 +1,7 @@
+run.log
+NOTICE.txt
+.env
+__pycache__/
+events.jsonl
+bookings_last.json
+.claude/
