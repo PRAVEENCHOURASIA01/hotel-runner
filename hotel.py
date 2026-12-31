@@ -50,6 +50,7 @@ def _ssl_ctx():
 
 SSL = _ssl_ctx()
 HERE = os.path.dirname(os.path.abspath(__file__))
+NOTICE_PATH = "NOTICE.txt"
 LOG = open(os.path.join(HERE, "run.log"), "a")
 
 
@@ -648,7 +649,7 @@ def handle_notice(text, ev):
     STATE.notices.append(text)
     bar = "!" * 70
     log(f"\n{bar}\nNOTICE at {ev.get('occurred_at')}: {text}\n{bar}")
-    with open("NOTICE.txt", "a") as f:
+    with open(NOTICE_PATH, "a") as f:
         f.write(f"{ev.get('occurred_at')}: {text}\n")
     plan = parse_notice(text)
     log(f"NOTICE PLAN: {plan}")

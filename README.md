@@ -1,63 +1,81 @@
-# Hotel runner
+# Hotel Runner
 
-A program that runs a pretend 20-room hotel for a day through the hotel API: it gives arriving
-guests rooms, follows booking comments, keeps rooms clean, answers guest messages, sends the
-repair person, and deals with the mid-day notice.
+Hotel Runner simulates tricky hotel shifts and checks how automation responds. Run the original
+automation and a small reference policy on the same synthetic property, then inspect which rules
+each one broke and the timeline behind every decision.
 
-Python standard library only. Optional AI: a local model through Ollama (used in the final run:
-`gemma4:12b`), or Gemini / Anthropic.
+[Open the interactive replay](https://praveenchourasia01.github.io/hotel-runner/)
 
-## Run it
+## What the lab tests
 
-```bash
-cp .env.example .env        # put your HOTEL_KEY in it
-python3 dashboard.py        # open http://localhost:8765, click "Start program"
+| Scenario | Disruption | Evidence |
+| --- | --- | --- |
+| The floor closes | An occupied room closes while replacement rooms are dirty or occupied | Whether the move targeted a clean room and finished by the deadline |
+| The stale update | A newer step-free requirement arrives before an older revision | Whether unsuitable rooms were offered and the guest checked in on time |
+| The missing reply | The reply API drops requests for two simulated minutes | Whether the reply was delivered with a safety escalation and maintenance dispatched |
+
+The original runner passes 2 of 7 checks in the bundled rules-only replay. The reference policy
+passes all 7. These checks describe the fixtures above. The reference policy prioritizes a clean
+relocation, applies booking revisions by version, and retains unconfirmed messages for retry.
+It also reads the structured room list supplied by the lab's closure fixture. The original runner
+interprets the notice text.
+
+## Run the lab
+
+Python 3.10 or newer. The default run uses the Python standard library, a synthetic property, and
+an in-memory API. It works offline and requires no credentials.
+
+```sh
+python3 -m lab
+python3 -m lab booking-race --engine baseline
+python3 -m lab --engine reference --strict
+python3 -m lab --output docs/runs.json
+python3 -m http.server 8766 --bind 127.0.0.1 --directory docs
 ```
 
-`python3 hotel.py` runs without the dashboard. `python3 call.py GET /rooms` calls the API by hand.
+Open [the local preview](http://127.0.0.1:8766) while the server is running. The static site reads
+the generated report, including room snapshots, API actions, and check evidence. A default replay
+returns exit code 0 so both policies can be compared. Use `--strict` for exit code 1 on failed checks.
 
-## Files
+### Optional local model
 
-| File | What it does |
-|---|---|
-| `hotel.py` | The program: API client, decisions, main loop |
-| `dashboard.py` | Local web page: live rooms, bookings, log, start/stop, manual API calls |
-| `call.py` | One API call from the command line |
+Use an already-running local model server with its actual model name. The baseline can use an
+Ollama or OpenAI-compatible chat endpoint for the original runner's text interpretation. The
+scenario clock, fixtures, and pass criteria stay deterministic. Model output may vary. Local runs
+report the number of usable completions and fallback calls. If all attempted calls fall back, the
+CLI exits with code 2.
 
-## How it decides
+```sh
+python3 -m lab reply-timeout --engine baseline --local-model YOUR_OLLAMA_MODEL
+python3 -m lab floor-closure --engine baseline --local-model YOUR_LOCAL_MODEL \
+  --model-api openai --model-url http://127.0.0.1:1234
+```
 
-The main loop runs about 3 times a second:
+## Project layout
 
-1. **Events** – reads new events once each (the server repeats some and sends some out of order),
-   remembers cancellations, keeps newer changes over the hourly booking report.
-2. **Messages** – topics from the AI, checked by keyword rules so refund and safety are never
-   missed (also against messages pretending to be instructions). `escalate` is true only for refund
-   or safety. Replies never promise money. Broken things send the repair person; safety jobs go first.
-3. **Notice** – the AI turns it into rooms to empty and a time window; rules check the reading
-   ("above floor 3" = floor 4 only, "tomorrow" = rest of the day). Guests in those rooms are moved,
-   the rooms cleaned first, and no one new is put there.
-4. **Arrivals** – `pick_room` keeps only rooms that are big enough, on the right floor (step_free or
-   a comment), not broken, not closed by the notice and not taken, then prefers the exact size.
-   Rooms are held 90 minutes before arrival and re-checked when the guest arrives.
-5. **Cleaning** – both cleaners kept busy: notice rooms first, then rooms held for arrivals, then the
-   longest-dirty room. Never a room with a guest in it.
+- `lab/scenarios.py` defines synthetic fixtures and their checks.
+- `lab/simulator.py` simulates the hotel, records actions, and evaluates the checks.
+- `lab/engines.py` drives the original Python runner and the reference policy through the same simulated API.
+- `docs/` contains the GitHub Pages site and generated replay data.
+- `hotel.py`, `dashboard.py`, and `call.py` are the original take-home runner, dashboard, and API CLI.
 
-Every API call retries on 503/504 (the old system), within 5 requests a second.
+Run `python3 -m unittest discover -s tests` to verify the scenarios, checked-in replay data, and model
+client behavior. GitHub Pages serves the `/docs` folder from the `main` branch.
 
-## Final run: 75 / 100
+## Where it can go next
 
-Comments 15/15, cleaning 10/10, messages and repairs 18.3/20, notice 25/25, rooms 7/30.
+The current release is a self-contained test lab. The next product milestone is to reproduce
+a workflow a hotel software team already tests by hand, then connect that team's staging system
+using an adapter. That pilot can establish which events, actions, and check evidence need to be
+supported before building integrations for specific property management systems.
 
-What went wrong and what changed after:
+## Original take-home
 
-- The AI read "nobody can stay above floor 3" as floors 3 **and** 4, so four guests were moved for
-  no reason and two arriving guests had no room. Fixed with the rules check above.
-- A guest who had left still "held" a room, so a later guest waited and left. Rooms are now judged
-  by the live room list.
-- A comment saying the stairs were no longer a problem was overridden by the step_free flag. Now
-  followed.
-- Two manual fixes during the run made things worse (a move without good reason, a room assigned
-  before it was clean).
+The assignment automated a simulated 20-room hotel for one day. It covered bookings, room
+assignments, cleaning, repairs, guest messages, and a maintenance notice. The historical final
+score was 75/100, including 7/30 for room assignments. Those results came from the assignment
+environment and use a different scorecard from the scenario lab.
 
-Ideas not done yet: don't use up rooms that upcoming arrivals need when moving guests for a notice,
-and alert loudly when a guest has waited a few minutes with no room available.
+To run the original dashboard against an authorized training endpoint, configure the variables in
+`.env.example`, then run `python3 dashboard.py`. The standalone lab is the entry point for reproducing
+the scenarios on this site.

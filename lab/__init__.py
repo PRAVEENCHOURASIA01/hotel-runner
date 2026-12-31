@@ -1,0 +1,1 @@
+"""Deterministic hotel automation scenarios."""
