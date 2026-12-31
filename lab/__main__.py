@@ -20,8 +20,11 @@ def run(scenario, engine, ask_model=None):
     checks = hotel.checks()
     passed = sum(check["passed"] for check in checks)
     hotel.record("finish", "Evaluation complete", f"{passed} of {len(checks)} checks passed.")
-    return {"engine": engine, "checks": checks, "passed": passed, "trace": hotel.trace,
+    result = {"engine": engine, "checks": checks, "passed": passed, "trace": hotel.trace,
             "interpretation": "local model" if ask_model else "rules"}
+    if scenario.key == "bad-shift":
+        result.update(stays=hotel.stays(), duration=scenario.duration)
+    return result
 
 
 def evaluate(scenarios, engines, ask_model=None):
@@ -68,6 +71,10 @@ def main():
         print(scenario["title"])
         for engine, result in scenario["runs"].items():
             print(f"  {engine:9} {result['passed']}/{len(result['checks'])}")
+            for stay in result.get("stays", ()):
+                outcome = (f"room {stay['room']} at {stay['time']}" if stay["room"]
+                           else "still waiting at end of replay")
+                print(f"    {stay['guest']}: {outcome} ({stay['wait']} min)")
             for check in result["checks"]:
                 if not check["passed"]:
                     has_failure = True

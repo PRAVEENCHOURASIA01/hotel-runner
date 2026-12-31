@@ -33,7 +33,71 @@ function toggleGroup(group, value) {
   }
 }
 
+function comparisonMode() {
+  return view.scenario.id === "bad-shift";
+}
+
+function lastStep() {
+  return comparisonMode() ? run().duration : run().trace.length - 1;
+}
+
+function element(tag, className, content) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (content !== undefined) node.textContent = content;
+  return node;
+}
+
+function renderComparison() {
+  const minute = view.index;
+  const panels = Object.entries(view.scenario.runs).map(([key, result]) => {
+    const panel = element("section", "runner-panel");
+    const heading = element("div", "runner-heading");
+    const score = element("span", "runner-score", `${result.passed}/${result.checks.length} final`);
+    score.dataset.failed = String(result.passed !== result.checks.length);
+    heading.append(element("h4", "", engineLabels[key]), score);
+    const list = element("ul", "guest-list");
+    for (const stay of result.stays) {
+      const assigned = stay.completed !== null && stay.completed <= minute;
+      const row = element("li", "guest-row");
+      row.dataset.assigned = String(assigned);
+      const outcome = assigned
+        ? `Room ${stay.room} · ${stay.wait} min`
+        : `${minute >= stay.deadline ? "Waiting" : "In queue"} · ${minute - stay.start} min`;
+      row.append(element("span", "", stay.guest), element("strong", "", outcome));
+      list.append(row);
+    }
+    const actions = result.trace.filter((entry) => entry.minute === minute &&
+      (entry.action || entry.event_type === "cleaning.finished"));
+    const journal = element("ul", "minute-actions");
+    for (const action of actions) {
+      const details = action.reason ? ` · ${action.reason}` : "";
+      const item = element("li", "", action.title + details);
+      item.dataset.rejected = String(action.kind === "rejected");
+      journal.append(item);
+    }
+    if (actions.length === 0) journal.append(element("li", "", "No API actions"));
+    panel.append(heading, list, element("h5", "", "Activity this minute"), journal);
+    return panel;
+  });
+  byId("comparison").replaceChildren(...panels);
+  // Both runners receive the same scenario clock even when one is idle.
+  const start = run().trace[0].time.split(":").map(Number);
+  const total = start[0] * 60 + start[1] + minute;
+  const time = [Math.floor(total / 60), total % 60].map((part) => String(part).padStart(2, "0")).join(":");
+  byId("clock").textContent = time;
+  const scrub = byId("scrub");
+  scrub.max = lastStep();
+  scrub.value = minute;
+  scrub.setAttribute("aria-valuetext", `${time} — minute ${minute}`);
+  byId("steps").textContent = `+${minute} min`;
+}
+
 function renderFrame() {
+  if (comparisonMode()) {
+    renderComparison();
+    return;
+  }
   const entry = run().trace[view.index];
   const [label, symbol] = labels[entry.kind];
   byId("clock").textContent = entry.time;
@@ -61,23 +125,35 @@ function renderFrame() {
   byId("steps").textContent = `${view.index + 1} / ${run().trace.length}`;
 }
 
+function checkRows(result) {
+  return result.checks.map((check) => {
+    const item = document.createElement("li");
+    const status = element("strong", "", check.passed ? "PASS" : "FAIL");
+    status.dataset.passed = String(check.passed);
+    item.append(status, element("span", "", check.label), element("small", "", check.evidence));
+    return item;
+  });
+}
+
 function renderChecks() {
   const result = run();
   const verdict = byId("verdict");
   verdict.textContent = `${result.passed} / ${result.checks.length} checks passed`;
   verdict.dataset.failed = String(result.passed !== result.checks.length);
-  byId("checks").replaceChildren(...result.checks.map((check) => {
-    const item = document.createElement("li");
-    const status = document.createElement("strong");
-    const label = document.createElement("span");
-    const evidence = document.createElement("small");
-    status.textContent = check.passed ? "PASS" : "FAIL";
-    status.dataset.passed = String(check.passed);
-    label.textContent = check.label;
-    evidence.textContent = check.evidence;
-    item.append(status, label, evidence);
-    return item;
-  }));
+  byId("checks").replaceChildren(...checkRows(result));
+  byId("checks").hidden = comparisonMode();
+  const groups = byId("comparison-checks");
+  groups.hidden = !comparisonMode();
+  groups.replaceChildren();
+  if (comparisonMode()) {
+    for (const [key, policy] of Object.entries(view.scenario.runs)) {
+      const section = element("section", "check-group");
+      const rows = element("ul", "check-list");
+      rows.append(...checkRows(policy));
+      section.append(element("h4", "", engineLabels[key]), rows);
+      groups.append(section);
+    }
+  }
 }
 
 function stop() {
@@ -88,7 +164,7 @@ function stop() {
 }
 
 function start(fromStart = false) {
-  const last = run().trace.length - 1;
+  const last = lastStep();
   if (fromStart || view.index === last) view.index = 0;
   renderFrame();
   byId("play").textContent = "Ⅱ";
@@ -107,8 +183,11 @@ function selectRun() {
   byId("category").textContent = view.scenario.category;
   byId("scenario-title").textContent = view.scenario.title;
   byId("scenario-summary").textContent = view.scenario.summary;
+  byId("comparison").hidden = !comparisonMode();
+  byId("single-trace").hidden = comparisonMode();
+  byId("single-score").hidden = comparisonMode();
   const firstRejection = run().trace.findIndex((entry) => entry.kind === "rejected");
-  view.index = firstRejection < 0 ? run().trace.length - 1 : firstRejection;
+  view.index = comparisonMode() ? 0 : firstRejection < 0 ? lastStep() : firstRejection;
   renderFrame();
   renderChecks();
 }

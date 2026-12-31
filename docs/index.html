@@ -23,7 +23,7 @@
       <div class="intro">
         <p class="eyebrow"><span class="signal" aria-hidden="true"></span> Hotel automation test lab</p>
         <h1 id="headline">Put your hotel<br class="headline-break"> through a <em>bad shift.</em></h1>
-        <p class="lede">Rehearse a floor closure, a stale booking update, or a missed guest reply. Replay each decision and see what your automation gets wrong before a release.</p>
+        <p class="lede">A room closes, two guests arrive early, and one cleaner has two rooms to turn over. Watch two runners handle the same shift side by side.</p>
         <div class="links">
           <button type="button" class="primary" id="launch" disabled>Play a shift <span aria-hidden="true">↗</span></button>
           <a class="text-link" href="#local">Run locally <span aria-hidden="true">↓</span></a>
@@ -42,6 +42,8 @@
               <div class="clock"><span>Hotel time</span><strong id="clock"></strong></div>
             </div>
             <p id="scenario-summary" class="scenario-summary"></p>
+            <div id="comparison" class="comparison" hidden></div>
+            <div id="single-trace">
             <div class="rooms-head"><span>Room status</span><span id="room-count"></span></div>
             <div id="rooms" class="rooms" aria-label="Simulated rooms"></div>
             <div class="frame" id="frame">
@@ -49,18 +51,19 @@
               <div><p id="frame-title"></p><p id="frame-detail"></p></div>
               <span id="frame-kind" class="frame-kind"></span>
             </div>
+            </div>
             <div class="scrubber">
               <button type="button" id="play" class="play" aria-label="Play timeline">▶</button>
-              <label class="sr-only" for="scrub">Timeline event</label>
+              <label class="sr-only" for="scrub">Replay position</label>
               <input type="range" id="scrub" min="0" max="1" value="0">
               <span id="steps"></span>
             </div>
           </div>
-          <div class="score">
+          <div class="score" id="single-score">
             <div id="engines" class="engines" role="group" aria-label="Automation policy"></div>
             <div id="verdict" class="verdict"></div>
           </div>
-          <details id="evidence"><summary>Inspect check results</summary><ul id="checks"></ul></details>
+          <details id="evidence"><summary>Inspect check results</summary><ul id="checks"></ul><div id="comparison-checks" class="comparison-checks" hidden></div></details>
         </div>
       </section>
     </section>
@@ -73,7 +76,7 @@
         </div>
         <div class="method-grid">
           <article><span class="feature-icon" aria-hidden="true">◫</span><h3>Simulate the disruption</h3><p>Start with a synthetic property and inject a maintenance closure, an out-of-order reservation update, or a reply outage.</p></article>
-          <article><span class="feature-icon" aria-hidden="true">⇄</span><h3>Compare two policies</h3><p>Switch between the original take-home runner and a reference policy that handles the cases included in this lab.</p></article>
+          <article><span class="feature-icon" aria-hidden="true">⇄</span><h3>Compare two policies</h3><p>Compare the original and reference policies on one clock. See who gets a room, how long each guest waits, and where the policies diverge.</p></article>
           <article><span class="feature-icon" aria-hidden="true">✓</span><h3>Inspect the evidence</h3><p>Scrub through room changes and accepted or rejected requests. Open the report to see which checks passed and why.</p></article>
         </div>
       </div>
@@ -90,7 +93,7 @@
         <div><span>Terminal</span><button type="button" id="copy">Copy commands</button></div>
         <pre><code id="command">git clone https://github.com/PRAVEENCHOURASIA01/hotel-runner.git
 cd hotel-runner
-python3 -m lab --output docs/runs.json</code></pre>
+python3 -m lab bad-shift</code></pre>
       </div>
     </section>
   </main>

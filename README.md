@@ -10,12 +10,13 @@ each one broke and the timeline behind every decision.
 
 | Scenario | Disruption | Evidence |
 | --- | --- | --- |
+| The bad shift | A closure, two early arrivals, and one cleaner compete for the last suitable rooms | Room choices, actual waits, and deadlines for all three guests |
 | The floor closes | An occupied room closes while replacement rooms are dirty or occupied | Whether the move targeted a clean room and finished by the deadline |
 | The stale update | A newer step-free requirement arrives before an older revision | Whether unsuitable rooms were offered and the guest checked in on time |
 | The missing reply | The reply API drops requests for two simulated minutes | Whether the reply was delivered with a safety escalation and maintenance dispatched |
 
-The original runner passes 2 of 7 checks in the bundled rules-only replay. The reference policy
-passes all 7. These checks describe the fixtures above. The reference policy prioritizes a clean
+In the flagship replay, the original passes 1 of 4 checks and the reference passes all 4.
+Across all four fixtures, the original passes 3 of 11 checks and the reference passes all 11. The reference policy prioritizes a clean
 relocation, applies booking revisions by version, and retains unconfirmed messages for retry.
 It also reads the structured room list supplied by the lab's closure fixture. The original runner
 interprets the notice text.
@@ -26,6 +27,7 @@ Python 3.10 or newer. The default run uses the Python standard library, a synthe
 an in-memory API. It works offline and requires no credentials.
 
 ```sh
+python3 -m lab bad-shift
 python3 -m lab
 python3 -m lab booking-race --engine baseline
 python3 -m lab --engine reference --strict
@@ -33,6 +35,7 @@ python3 -m lab --output docs/runs.json
 python3 -m http.server 8766 --bind 127.0.0.1 --directory docs
 ```
 
+The first command replays the flagship scenario through both runners and prints each guest’s room and wait.
 Open [the local preview](http://127.0.0.1:8766) while the server is running. The static site reads
 the generated report, including room snapshots, API actions, and check evidence. A default replay
 returns exit code 0 so both policies can be compared. Use `--strict` for exit code 1 on failed checks.

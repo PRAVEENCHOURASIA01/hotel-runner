@@ -103,16 +103,18 @@ class Reference:
                 break
 
     def allocate_rooms(self):
-        rooms = self.api.get("/rooms")["rooms"]
+        snapshot = self.api.get("/rooms")
+        rooms = snapshot["rooms"]
         relocations = {r["occupied_by"] for r in rooms if r["room"] in self.closed and r["occupied_by"]}
         assignments = sorted(self.waiting | relocations,
-                             key=lambda bid: (not self.bookings[bid].get("step_free"), bid))
-        cleaning_slots = 2 - sum(r["cleaner_inside"] for r in rooms)
+                             key=lambda bid: (not self.bookings[bid].get("step_free"), bid not in relocations, bid))
+        cleaning_slots = snapshot["cleaner_limit"] - sum(r["cleaner_inside"] for r in rooms)
         for bid in assignments:
             booking = self.bookings[bid]
             suitable = [r for r in rooms if not r["occupied_by"] and r["room"] not in self.closed and
                         ROOM_SIZE[r["type"]] >= ROOM_SIZE[booking["room_type"]] and
                         (not booking.get("step_free") or r["floor"] == 1)]
+            suitable.sort(key=lambda r: (ROOM_SIZE[r["type"]], r["room"]))
             ready = next((r for r in suitable if r["clean"] and not r["cleaner_inside"]), None)
             if ready:
                 result = self.api.post("/assign", {"booking_id": bid, "room": ready["room"]})

@@ -152,3 +152,37 @@ h1 em { display: inline; color: var(--accent); font-style: normal; }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
 }
+
+.scenarios { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.comparison, .comparison-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.runner-panel { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: #171920; padding: 10px; }
+.runner-heading { display: flex; justify-content: space-between; gap: 5px; align-items: center; }
+.runner-heading h4, .check-group h4 { margin: 0; font-size: 13px; }
+.runner-score { color: var(--accent); font: 10px var(--mono); white-space: nowrap; }
+.runner-score[data-failed="true"] { color: var(--danger); }
+.guest-list, .minute-actions { padding: 0; list-style: none; }
+.guest-list { display: grid; gap: 4px; margin: 8px 0 10px; }
+.guest-row { display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.guest-row strong { color: var(--violet); font: 10px var(--mono); }
+.guest-row[data-assigned="true"] strong { color: var(--accent); }
+.runner-panel h5 { margin: 0; font: 10px var(--mono); color: var(--muted); }
+.minute-actions { margin: 6px 0 0; min-height: 42px; color: var(--text); font-size: 11px; line-height: 1.45; }
+.minute-actions li::before { content: "· "; color: var(--muted); }
+.minute-actions [data-rejected="true"] { color: var(--danger); }
+.comparison-checks { padding: 1px 12px 12px; }
+.check-group { padding: 8px 6px 0; }
+.check-group .check-list { padding: 8px 0 0; }
+.check-list li { display: grid; grid-template-columns: 29px 1fr; gap: 2px 4px; align-items: baseline; font-size: 11px; }
+.check-list li + li { margin-top: 7px; }
+.check-list strong { color: var(--danger); font: 600 9px var(--mono); }
+.check-list strong[data-passed="true"] { color: var(--accent); }
+.check-list small { grid-column: 2; color: var(--muted); }
+@media (max-width: 1150px) {
+  .guest-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 550px) {
+  .scenarios button { font-size: 10px; }
+  .runner-panel { padding: 8px 6px; }
+  .runner-heading h4 { font-size: 12px; }
+  .runner-score { font-size: 9px; }
+}

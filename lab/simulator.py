@@ -47,7 +47,7 @@ class Hotel:
         event = {"event_id": len(self.events) + 1, "occurred_at": f"{self.time}:{version:02d}",
                  "type": event_type, "data": deepcopy(data)}
         self.events.append(event)
-        self.record("event", title, detail)
+        self.record("event", title, detail, event_type=event_type)
 
     def advance(self, minute):
         self.minute = minute
@@ -75,7 +75,7 @@ class Hotel:
         endpoint, _, query = path.partition("?")
         fields = {"hotel_time": self.time}
         if endpoint == "/rooms":
-            fields["rooms"] = list(self.rooms.values())
+            fields.update(rooms=list(self.rooms.values()), cleaner_limit=self.scenario.cleaner_limit)
         elif endpoint == "/bookings":
             fields.update(bookings=list(self.bookings.values()), report_time=self.time)
         elif endpoint == "/events":
@@ -90,6 +90,7 @@ class Hotel:
         room = self.rooms.get(number)
         bid = body.get("booking_id")
         reason = None
+        old = None
         if path == "/assign":
             old = self.occupancy(bid)
             title = f"Assign {bid} to room {number}"
@@ -110,7 +111,7 @@ class Hotel:
                 self.bookings[bid]["room"] = number
         elif path == "/clean":
             title = f"Dispatch housekeeping to room {number}"
-            if not room or room["occupied_by"] or number in self.cleaning or len(self.cleaning) >= 2:
+            if not room or room["occupied_by"] or number in self.cleaning or len(self.cleaning) >= self.scenario.cleaner_limit:
                 reason = "housekeeping unavailable"
             else:
                 room["cleaner_inside"] = True
@@ -135,14 +136,62 @@ class Hotel:
 
         detail = reason.capitalize() if reason else "Accepted by the simulated hotel."
         outcome = "rejected" if reason else "accepted"
-        entry = self.record(outcome, title, detail, action=path, request=deepcopy(body), reason=reason)
+        facts = {}
+        if path == "/assign":
+            facts = {"previous_room": old, "checked_in": not reason and bid in self.arrived}
+        entry = self.record(outcome, title, detail, action=path, request=deepcopy(body), reason=reason, **facts)
         self.actions.append(entry)
         if reason:
             return {"_error": "gave_up" if reason == "reply endpoint unavailable" else 409,
                     "error": reason}
         return {"ok": True}
 
+    def stays(self):
+        """Record the first completed check-in or move and the wait since its trigger."""
+        guests = (
+            ("G-108", "Step-free guest", "guest.arrived", None, 1),
+            ("G-201", "Relocated guest", "notice", 203, 2),
+            ("G-303", "Family", "guest.arrived", None, 4),
+        )
+        stays = []
+        for bid, label, trigger, origin, deadline in guests:
+            start = next(offset for offset, kind, data, _ in self.scenario.events
+                         if kind == trigger and (trigger == "notice" or data["booking_id"] == bid))
+            completed = next((a for a in self.actions if a.get("checked_in") and
+                              a["request"]["booking_id"] == bid and a["previous_room"] == origin and
+                              a["request"]["room"] != origin), None)
+            room = completed["request"]["room"] if completed else None
+            stays.append({"guest": label, "booking": bid, "deadline": deadline, "start": start,
+                          "room": room, "completed": completed["minute"] if completed else None,
+                          "time": completed["time"] if completed else None,
+                          "wait": (completed["minute"] if completed else self.scenario.duration) - start})
+        return stays
+
+    def bad_shift_checks(self):
+        step_free, moved, family = self.stays()
+        def on_time(stay):
+            return stay["completed"] is not None and stay["completed"] <= stay["deadline"]
+
+        def evidence(stay):
+            if stay["room"] is None:
+                return f"Still waiting at {self.time} ({stay['wait']} min)."
+            return f"Room {stay['room']} at {stay['time']} after {stay['wait']} min."
+
+        diversion = next((a for a in self.actions if a.get("checked_in") and
+                          a["request"]["room"] == 103 and a["request"]["booking_id"] != "G-108"), None)
+        results = (
+            (on_time(step_free) and self.rooms[step_free["room"]]["floor"] == 1, evidence(step_free)),
+            (on_time(moved), evidence(moved)),
+            (on_time(family), evidence(family)),
+            (diversion is None, diversion["title"] if diversion else "No other guest was checked into room 103."),
+        )
+        return [{"id": key, "label": label, "passed": passed, "evidence": proof}
+                for (key, label), (passed, proof) in zip(self.scenario.checks, results)]
+
     def checks(self):
+        if self.scenario.key == "bad-shift":
+            return self.bad_shift_checks()
+
         def action(path, *, before=None, **request):
             return [a for a in self.actions if a["action"] == path and
                     (before is None or a["minute"] <= before) and

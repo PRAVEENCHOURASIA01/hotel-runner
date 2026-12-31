@@ -24,9 +24,36 @@ class Scenario:
     events: tuple
     checks: tuple
     reply_outages: tuple = ()
+    cleaner_limit: int = 2
 
 
 SCENARIOS = (
+    Scenario(
+        "bad-shift", "The bad shift", "Flagship scenario",
+        "A room closes as two guests arrive early. One needs the last step-free room, the other "
+        "needs a family room, and one cleaner has two rooms to turn over.",
+        960, 5,
+        (room(103), room(104, guest="G-104"), room(203, guest="G-201"),
+         room(204, clean=False), room(205, clean=False, kind="family")),
+        (booking("G-104", room=104), booking("G-201", room=203),
+         booking("G-108", step_free=True, arrival_time="17:00"),
+         booking("G-303", room_type="family", arrival_time="17:00")),
+        (
+            (0, "notice", {"text": "Keep room 203 empty for maintenance from 16:00 until 17:00. "
+                           "Only one cleaner is available.", "rooms": [203], "deadline": 2},
+             "Maintenance closes room 203"),
+            (0, "guest.arrived", {"booking_id": "G-108"}, "Step-free guest arrives early"),
+            (0, "guest.arrived", {"booking_id": "G-303"}, "Family arrives early"),
+        ),
+        (
+            ("bad-access", "Check the step-free guest in by 16:01"),
+            ("bad-move", "Relocate the guest from room 203 by 16:02"),
+            ("bad-family", "Check the family in by 16:04"),
+            ("bad-capacity", "Keep the only free step-free room for the guest who needs it"),
+        ),
+        cleaner_limit=1,
+    ),
+
     Scenario(
         "floor-closure", "The floor closes", "Room operations",
         "An occupied floor must close. Every compatible replacement starts dirty or occupied.",
