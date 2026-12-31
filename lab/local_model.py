@@ -16,6 +16,7 @@ class LocalModel:
         self.api = api
         self.successes = 0
         self.fallbacks = 0
+        self.last_error = None
         origin = origin or ("http://127.0.0.1:11434" if api == "ollama" else "http://127.0.0.1:1234")
         url = urllib.parse.urlsplit(origin)
         if (url.scheme not in ("http", "https") or url.hostname not in ("localhost", "127.0.0.1", "::1")
@@ -29,19 +30,21 @@ class LocalModel:
     def __call__(self, prompt, max_tokens=400):
         body = {"model": self.name, "messages": [{"role": "user", "content": prompt}], "stream": False}
         if self.api == "ollama":
-            body.update(format="json", options={"temperature": 0, "num_predict": max_tokens})
+            body.update(format="json", think=False, options={"temperature": 0, "num_predict": max_tokens})
         else:
             body.update(temperature=0, max_tokens=max_tokens)
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
         try:
-            with self.opener.open(req, timeout=25) as response:
+            with self.opener.open(req, timeout=60) as response:
                 result = json.loads(response.read(1_000_000))
             text = (result["message"]["content"] if self.api == "ollama"
                     else result["choices"][0]["message"]["content"])
             payload = self.parse(text)
-        except (OSError, ValueError, KeyError, IndexError, TypeError):
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             self.fallbacks += 1
+            self.last_error = (f"HTTP {error.code}" if isinstance(error, urllib.error.HTTPError)
+                               else type(error).__name__)
             return None
         self.successes += 1
         return payload

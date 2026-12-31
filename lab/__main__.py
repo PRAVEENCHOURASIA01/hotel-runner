@@ -74,6 +74,8 @@ def main():
                     print(f"    FAIL  {check['label']} ({check['evidence']})")
     if ask_model:
         print(f"Local model: {ask_model.successes} usable responses, {ask_model.fallbacks} rule fallbacks.")
+        if ask_model.last_error:
+            print(f"Most recent fallback: {ask_model.last_error}.")
         if not ask_model.successes and ask_model.fallbacks:
             return 2
     return int(args.strict and has_failure)
